@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EHR Intelligence</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0f1a;
+      --surface: #111827;
+      --surface-2: #1a2332;
+      --border: #1e3a5f;
+      --accent: #0ea5e9;
+      --accent-2: #38bdf8;
+      --accent-warm: #f0abfc;
+      --text: #e2e8f0;
+      --text-muted: #64748b;
+      --text-dim: #94a3b8;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --diag: #818cf8;
+      --docref: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(ellipse at 20% 0%, rgba(14,165,233,0.08) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 100%, rgba(240,171,252,0.06) 0%, transparent 50%);
+    }
+    .serif { font-family: 'DM Serif Display', serif; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Glassmorphism card */
+    .glass {
+      background: rgba(17, 24, 39, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(30, 58, 95, 0.6);
+    }
+
+    /* Search input */
+    .search-input {
+      background: rgba(17, 24, 39, 0.9);
+      border: 1.5px solid var(--border);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(14,165,233,0.15);
+    }
+    .search-input::placeholder { color: var(--text-muted); }
+
+    /* Result card */
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+      cursor: pointer;
+    }
+    .result-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(14,165,233,0.12);
+    }
+
+    /* Score bar */
+    .score-bar {
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-warm));
+      border-radius: 2px;
+      transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Badge */
+    .badge-diag { background: rgba(129,140,248,0.15); color: var(--diag); border: 1px solid rgba(129,140,248,0.3); }
+    .badge-doc  { background: rgba(52,211,153,0.15);  color: var(--docref); border: 1px solid rgba(52,211,153,0.3); }
+
+    /* Drawer */
+    .drawer-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(4px);
+      z-index: 40;
+      animation: fadeIn 0.2s ease;
+    }
+    .drawer {
+      position: fixed; top: 0; right: 0; bottom: 0;
+      width: min(560px, 100vw);
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      z-index: 50;
+      overflow-y: auto;
+      animation: slideIn 0.3s cubic-bezier(0.4,0,0.2,1);
+    }
+    @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+    @keyframes slideIn { from { transform: translateX(100%) } to { transform: translateX(0) } }
+
+    /* Pulse loader */
+    .pulse { animation: pulse 1.5s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: 0.4 } }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    select, input[type="date"] {
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      outline: none;
+    }
+    select:focus, input[type="date"]:focus {
+      border-color: var(--accent);
+    }
+    select option { background: var(--surface); }
+
+    .stat-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useRef } = React;
+
+    const API = 'http://localhost:8000';
+
+    // -----------------------------------------------------------------------
+    // Utilities
+    // -----------------------------------------------------------------------
+    const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
+    const scoreColor = (s) => s > 0.7 ? '#10b981' : s > 0.4 ? '#f59e0b' : '#ef4444';
+
+    // -----------------------------------------------------------------------
+    // ResourceBadge
+    // -----------------------------------------------------------------------
+    function ResourceBadge({ type }) {
+      const cls = type === 'DiagnosticReport' ? 'badge-diag' : 'badge-doc';
+      const label = type === 'DiagnosticReport' ? '📊 Diagnostic' : '📄 Document';
+      return (
+        <span className={`mono text-xs px-2 py-0.5 rounded-full ${cls}`}>{label}</span>
+      );
+    }
+
+    // -----------------------------------------------------------------------
+    // ScoreBar
+    // -----------------------------------------------------------------------
+    function ScoreBar({ score }) {
+      const pct = Math.round(score * 100);
+      return (
+        <div>
+          <div className="flex justify-between items-center mb-1">
+            <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Relevance</span>
+            <span className="mono text-xs font-medium" style={{ color: scoreColor(score) }}>{pct}%</span>
+          </div>
+          <div className="w-full rounded-full" style={{ height: '3px', background: 'var(--border)' }}>
+            <div className="score-bar" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+      );
+    }
+
+    // -----------------------------------------------------------------------
+    // ResultCard
+    // -----------------------------------------------------------------------
+    function ResultCard({ result, onClick }) {
+      return (
+        <article
+          className="result-card rounded-xl p-5"
+          onClick={onClick}
+          role="button"
+          tabIndex={0}
+          aria-label={`View record for ${result.patient_name}`}
+          onKeyDown={(e) => e.key === 'Enter' && onClick()}
+        >
+          <div className="flex justify-between items-start mb-3 gap-3">
+            <div className="flex-1 min-w-0">
+              <h3 className="serif text-lg font-medium truncate" style={{ color: 'var(--text)' }}>
+                {result.patient_name}
+              </h3>
+              <p className="mono text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                MRN: {result.mrn || '—'} · {fmtDate(result.record_date)}
+              </p>
+            </div>
+            <ResourceBadge type={result.resource_type} />
+          </div>
+
+          {result.summary_chief_concern && (
+            <p className="text-sm mb-3 leading-relaxed" style={{ color: 'var(--text-dim)' }}>
+              <span style={{ color: 'var(--accent-2)' }}>Chief concern:</span>{' '}
+              {result.summary_chief_concern}
+            </p>
+          )}
+
+          {result.record_snippet && (
+            <p className="text-xs leading-relaxed mb-4 line-clamp-2" style={{ color: 'var(--text-muted)' }}>
+              {result.record_snippet}
+            </p>
+          )}
+
+          <ScoreBar score={result.relevance_score} />
+        </article>
+      );
+    }
+
+    // -----------------------------------------------------------------------
+    // PatientDrawer
+    // -----------------------------------------------------------------------
+    function PatientDrawer({ result, onClose }) {
+      const [summary, setSummary] = useState(null);
+      const [bundle, setBundle] = useState(null);
+      const [loading, setLoading] = useState(true);
+
+      useEffect(() => {
+        if (!result) return;
+        setLoading(true);
+        Promise.all([
+          fetch(`${API}/patients/${result.patient_id}/summary`).then(r => r.json()).catch(() => null),
+          fetch(`${API}/patients/${result.patient_id}/bundle`).then(r => r.json()).catch(() => null),
+        ]).then(([s, b]) => {
+          setSummary(s);
+          setBundle(b);
+          setLoading(false);
+        });
+      }, [result]);
+
+      const resources = bundle?.entry?.filter(e => e.resource?.resourceType !== 'Patient') || [];
+
+      return (
+        <>
+          <div className="drawer-overlay" onClick={onClose} aria-hidden="true" />
+          <aside className="drawer" role="dialog" aria-label="Patient detail" aria-modal="true">
+            {/* Header */}
+            <div className="sticky top-0 z-10 px-6 py-5" style={{ background: 'var(--surface)', borderBottom: '1px solid var(--border)' }}>
+              <div className="flex justify-between items-start">
+                <div>
+                  <h2 className="serif text-2xl">{result.patient_name}</h2>
+                  <p className="mono text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
+                    MRN: {result.mrn} · {result.resource_type}
+                  </p>
+                </div>
+                <button
+                  onClick={onClose}
+                  className="text-2xl leading-none rounded-lg px-2 py-1 hover:bg-opacity-10 transition-colors"
+                  style={{ color: 'var(--text-muted)' }}
+                  aria-label="Close drawer"
+                >×</button>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {loading ? (
+                <div className="space-y-3">
+                  {[...Array(4)].map((_, i) => (
+                    <div key={i} className="pulse rounded-lg h-16" style={{ background: 'var(--surface-2)' }} />
+                  ))}
+                </div>
+              ) : (
+                <>
+                  {/* AI Summary */}
+                  {summary && (
+                    <section aria-label="AI Clinical Summary">
+                      <h3 className="mono text-xs uppercase tracking-widest mb-3" style={{ color: 'var(--accent)' }}>
+                        AI Clinical Summary
+                      </h3>
+                      <div className="rounded-xl p-4 space-y-3" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
+                        {summary.chief_concern && (
+                          <div>
+                            <p className="mono text-xs uppercase mb-1" style={{ color: 'var(--text-muted)' }}>Chief Concern</p>
+                            <p className="text-sm leading-relaxed">{summary.chief_concern}</p>
+                          </div>
+                        )}
+                        {summary.key_diagnoses?.length > 0 && (
+                          <div>
+                            <p className="mono text-xs uppercase mb-1" style={{ color: 'var(--text-muted)' }}>Key Diagnoses</p>
+                            <ul className="space-y-1">
+                              {summary.key_diagnoses.map((d, i) => (
+                                <li key={i} className="text-sm flex gap-2">
+                                  <span style={{ color: 'var(--accent)' }}>·</span>{d}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {summary.flagged_anomalies?.length > 0 && (
+                          <div>
+                            <p className="mono text-xs uppercase mb-1" style={{ color: 'var(--warning)' }}>⚠ Flagged</p>
+                            <ul className="space-y-1">
+                              {summary.flagged_anomalies.map((a, i) => (
+                                <li key={i} className="text-sm" style={{ color: 'var(--warning)' }}>{a}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {/* Disclaimer */}
+                        <div className="rounded-lg p-3 text-xs" style={{ background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.2)', color: 'var(--warning)' }}>
+                          {summary.disclaimer || '⚠️ AI-generated. Not a clinical decision.'}
+                        </div>
+                      </div>
+                    </section>
+                  )}
+
+                  {/* FHIR Resources */}
+                  <section aria-label="FHIR Resources">
+                    <h3 className="mono text-xs uppercase tracking-widest mb-3" style={{ color: 'var(--accent)' }}>
+                      Linked FHIR Resources ({resources.length})
+                    </h3>
+                    <div className="space-y-2">
+                      {resources.map((entry, i) => {
+                        const r = entry.resource;
+                        const date = r.effectiveDateTime || r.date || '—';
+                        return (
+                          <div key={i} className="rounded-lg p-3 flex justify-between items-center gap-3" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
+                            <div className="flex-1 min-w-0">
+                              <ResourceBadge type={r.resourceType} />
+                              <p className="mono text-xs mt-1 truncate" style={{ color: 'var(--text-muted)' }}>
+                                {r.id} · {fmtDate(date.slice(0,10))}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {resources.length === 0 && (
+                        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>No linked resources found.</p>
+                      )}
+                    </div>
+                  </section>
+                </>
+              )}
+            </div>
+          </aside>
+        </>
+      );
+    }
+
+    // -----------------------------------------------------------------------
+    // PipelinePanel
+    // -----------------------------------------------------------------------
+    function PipelinePanel({ onRun }) {
+      const [status, setStatus] = useState(null);
+      const [running, setRunning] = useState(false);
+
+      const run = async () => {
+        setRunning(true);
+        setStatus(null);
+        try {
+          const res = await fetch(`${API}/pipeline/run`, { method: 'POST' });
+          const data = await res.json();
+          setStatus(data);
+          onRun();
+        } catch (e) {
+          setStatus({ message: 'Pipeline failed: ' + e.message });
+        }
+        setRunning(false);
+      };
+
+      return (
+        <div className="glass rounded-2xl p-5">
+          <div className="flex justify-between items-center mb-4">
+            <div>
+              <h2 className="serif text-lg">Data Pipeline</h2>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>Ingest → FHIR → Summarize → Index</p>
+            </div>
+            <button
+              onClick={run}
+              disabled={running}
+              className="px-5 py-2.5 rounded-xl text-sm font-medium transition-all"
+              style={{
+                background: running ? 'var(--surface-2)' : 'var(--accent)',
+                color: running ? 'var(--text-muted)' : '#fff',
+                cursor: running ? 'not-allowed' : 'pointer',
+              }}
+              aria-busy={running}
+            >
+              {running ? '⏳ Running…' : '▶ Run Pipeline'}
+            </button>
+          </div>
+
+          {status && (
+            <div className="grid grid-cols-2 gap-3 mt-2" aria-live="polite">
+              {[
+                ['Patients', status.patients_ingested],
+                ['Bundles', status.bundles_stored],
+                ['Errors', status.validation_errors],
+                ['Indexed', status.records_indexed],
+              ].map(([label, val]) => val !== undefined && (
+                <div key={label} className="stat-card rounded-xl p-3 text-center">
+                  <p className="mono text-xl font-medium" style={{ color: 'var(--accent)' }}>{val}</p>
+                  <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>{label}</p>
+                </div>
+              ))}
+              <div className="col-span-2 rounded-xl p-3 text-xs text-center" style={{ background: 'rgba(16,185,129,0.1)', color: 'var(--success)' }}>
+                {status.message}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // -----------------------------------------------------------------------
+    // FilterBar
+    // -----------------------------------------------------------------------
+    function FilterBar({ filters, onChange }) {
+      return (
+        <div className="flex flex-wrap gap-3" role="group" aria-label="Search filters">
+          <select
+            value={filters.resource_type}
+            onChange={e => onChange({ ...filters, resource_type: e.target.value })}
+            className="rounded-xl px-4 py-2.5 text-sm"
+            aria-label="Filter by resource type"
+          >
+            <option value="">All Resource Types</option>
+            <option value="DiagnosticReport">Diagnostic Reports</option>
+            <option value="DocumentReference">Document References</option>
+          </select>
+
+          <div className="flex items-center gap-2">
+            <label className="text-xs" style={{ color: 'var(--text-muted)' }}>From</label>
+            <input
+              type="date"
+              value={filters.date_from}
+              onChange={e => onChange({ ...filters, date_from: e.target.value })}
+              className="rounded-xl px-3 py-2.5 text-sm"
+              aria-label="Filter from date"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-xs" style={{ color: 'var(--text-muted)' }}>To</label>
+            <input
+              type="date"
+              value={filters.date_to}
+              onChange={e => onChange({ ...filters, date_to: e.target.value })}
+              className="rounded-xl px-3 py-2.5 text-sm"
+              aria-label="Filter to date"
+            />
+          </div>
+        </div>
+      );
+    }
+
+    // -----------------------------------------------------------------------
+    // App
+    // -----------------------------------------------------------------------
+    function App() {
+      const [query, setQuery] = useState('');
+      const [results, setResults] = useState([]);
+      const [loading, setLoading] = useState(false);
+      const [selected, setSelected] = useState(null);
+      const [filters, setFilters] = useState({ resource_type: '', date_from: '', date_to: '' });
+      const [searched, setSearched] = useState(false);
+      const inputRef = useRef(null);
+
+      const doSearch = useCallback(async (q = query) => {
+        if (!q.trim()) return;
+        setLoading(true);
+        setSearched(true);
+        try {
+          const body = {
+            query: q,
+            top_k: 5,
+            ...(filters.resource_type && { resource_type: filters.resource_type }),
+            ...(filters.date_from && { date_from: filters.date_from }),
+            ...(filters.date_to && { date_to: filters.date_to }),
+          };
+          const res = await fetch(`${API}/search`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          setResults(await res.json());
+        } catch {
+          setResults([]);
+        }
+        setLoading(false);
+      }, [query, filters]);
+
+      const handleKey = (e) => {
+        if (e.key === 'Enter') doSearch();
+      };
+
+      return (
+        <div className="min-h-screen">
+          {/* Header */}
+          <header className="border-b" style={{ borderColor: 'var(--border)' }}>
+            <div className="max-w-5xl mx-auto px-6 py-5 flex items-center gap-4">
+              <div>
+                <h1 className="serif text-2xl" style={{ color: 'var(--text)' }}>
+                  EHR <span style={{ color: 'var(--accent)' }}>Intelligence</span>
+                </h1>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  AI-powered clinical record search · FHIR R4
+                </p>
+              </div>
+              <div className="ml-auto flex items-center gap-2">
+                <div className="w-2 h-2 rounded-full" style={{ background: 'var(--success)' }} />
+                <span className="mono text-xs" style={{ color: 'var(--text-muted)' }}>live</span>
+              </div>
+            </div>
+          </header>
+
+          <main className="max-w-5xl mx-auto px-6 py-8 space-y-8">
+            {/* Pipeline */}
+            <PipelinePanel onRun={() => { setResults([]); setSearched(false); }} />
+
+            {/* Search */}
+            <section aria-label="Patient record search">
+              <div className="relative mb-4">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-lg" style={{ color: 'var(--text-muted)' }}>🔍</span>
+                <input
+                  ref={inputRef}
+                  type="search"
+                  role="searchbox"
+                  aria-label="Search patient records"
+                  className="search-input w-full rounded-2xl pl-12 pr-36 py-4 text-base"
+                  placeholder="Search diagnoses, symptoms, record types…"
+                  value={query}
+                  onChange={e => setQuery(e.target.value)}
+                  onKeyDown={handleKey}
+                />
+                <button
+                  onClick={() => doSearch()}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 px-5 py-2 rounded-xl text-sm font-medium transition-all"
+                  style={{ background: 'var(--accent)', color: '#fff', cursor: 'pointer' }}
+                  aria-label="Execute search"
+                >
+                  Search
+                </button>
+              </div>
+
+              <FilterBar filters={filters} onChange={setFilters} />
+            </section>
+
+            {/* Results */}
+            <section aria-label="Search results" aria-live="polite">
+              {loading && (
+                <div className="space-y-3">
+                  {[...Array(3)].map((_, i) => (
+                    <div key={i} className="pulse rounded-xl h-36" style={{ background: 'var(--surface)' }} />
+                  ))}
+                </div>
+              )}
+
+              {!loading && searched && results.length === 0 && (
+                <div className="text-center py-16">
+                  <p className="text-4xl mb-3">🩺</p>
+                  <p className="serif text-xl mb-1">No records found</p>
+                  <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+                    Try a different query or run the pipeline first.
+                  </p>
+                </div>
+              )}
+
+              {!loading && results.length > 0 && (
+                <div>
+                  <p className="mono text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
+                    {results.length} result{results.length !== 1 ? 's' : ''} · sorted by relevance
+                  </p>
+                  <div className="space-y-3">
+                    {results.map((r, i) => (
+                      <ResultCard
+                        key={`${r.patient_id}-${r.record_date}-${i}`}
+                        result={r}
+                        onClick={() => setSelected(r)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {!loading && !searched && (
+                <div className="text-center py-16">
+                  <p className="text-4xl mb-3">⚕️</p>
+                  <p className="serif text-xl mb-1">Start searching</p>
+                  <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+                    Run the pipeline first, then query patient records in natural language.
+                  </p>
+                </div>
+              )}
+            </section>
+          </main>
+
+          {/* Drawer */}
+          {selected && (
+            <PatientDrawer
+              result={selected}
+              onClose={() => setSelected(null)}
+            />
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

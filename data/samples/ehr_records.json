@@ -1,0 +1,83 @@
+[
+  {
+    "patient_id": "MRN-00123",
+    "name": "John Doe",
+    "dob": "1985-03-15",
+    "gender": "M",
+    "records": [
+      {
+        "record_id": "REC-001",
+        "type": "DiagnosticReport",
+        "date": "2024-01-10",
+        "content": "CBC results: WBC 7.2, RBC 4.8, HGB 14.2, HCT 42%, PLT 220. All values within normal range. No significant abnormalities detected.",
+        "status": "final"
+      },
+      {
+        "record_id": "REC-002",
+        "type": "DocumentReference",
+        "date": "2024-01-15",
+        "content": "Chest X-Ray: PA and lateral views obtained. Lungs clear bilaterally. No pleural effusion. Heart size normal. No acute cardiopulmonary process.",
+        "status": "current"
+      }
+    ]
+  },
+  {
+    "patient_id": "mrn00456",
+    "name": "Jane Smith",
+    "dob": "03/22/1990",
+    "gender": "female",
+    "records": [
+      {
+        "record_id": "REC-003",
+        "type": "DiagnosticReport",
+        "date": "2024-02-05",
+        "content": "HbA1c: 7.8% (elevated). Fasting glucose: 142 mg/dL (elevated). Assessment: Poorly controlled Type 2 Diabetes Mellitus. Recommend medication adjustment and dietary counseling.",
+        "status": "final"
+      },
+      {
+        "record_id": "REC-003",
+        "type": "DiagnosticReport",
+        "date": "2024-02-05",
+        "content": "HbA1c: 7.8% (elevated). Fasting glucose: 142 mg/dL (elevated). Duplicate record.",
+        "status": "final"
+      }
+    ]
+  },
+  {
+    "patient_id": "MRN-00789",
+    "name": "Robert Johnson",
+    "dob": "1972/11/08",
+    "gender": "male",
+    "records": [
+      {
+        "record_id": "REC-005",
+        "type": "DocumentReference",
+        "date": "2024-03-01",
+        "content": "Discharge Summary: Patient admitted for acute MI. PCI performed on LAD. Ejection fraction 45%. Discharged on aspirin, atorvastatin, metoprolol, lisinopril. Follow up in 2 weeks.",
+        "status": "current"
+      },
+      {
+        "record_id": "REC-006",
+        "type": "DiagnosticReport",
+        "date": "2024-03-12",
+        "content": "Echocardiogram: Left ventricular ejection fraction 48%. Mild hypokinesis of anterior wall. No significant valvular disease. Mild diastolic dysfunction.",
+        "status": "final"
+      }
+    ]
+  },
+  {
+    "patient_id": "MRN-01011",
+    "name": "Maria Garcia",
+    "dob": "1995-07-30",
+    "gender": "",
+    "records": [
+      {
+        "record_id": "REC-007",
+        "type": "DiagnosticReport",
+        "date": "Jan 20, 2024",
+        "content": "MRI Brain without contrast: No acute intracranial abnormality. No mass effect. Ventricles normal in size. Sulcal pattern appropriate for age.",
+        "status": "final"
+      }
+    ]
+  }
+]

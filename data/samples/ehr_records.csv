@@ -1,0 +1,6 @@
+patient_id,name,dob,gender,record_id,record_type,record_date,content,status
+MRN-02001,Alice Brown,1988-09-14,F,REC-008,DiagnosticReport,2024-01-25,"Lipid Panel: Total Cholesterol 245 mg/dL (high), LDL 162 mg/dL (high), HDL 48 mg/dL, Triglycerides 175 mg/dL. Hyperlipidemia confirmed. Statin therapy recommended.",final
+MRN-02001,Alice Brown,1988-09-14,F,REC-009,DocumentReference,2024-02-10,"Annual Physical: BP 128/82 mmHg, HR 76 bpm, BMI 27.4. Patient reports occasional headaches. No focal neurological deficits. Referral to neurology placed.",current
+MRN-02002,Carlos Rivera,1980-04-03,male,REC-010,DiagnosticReport,2024/01/18,"TSH: 8.2 mIU/L (elevated). Free T4: 0.7 ng/dL (low). Impression: Primary hypothyroidism. Start levothyroxine 50mcg daily. Recheck TFTs in 6 weeks.",final
+MRN-02002,Carlos Rivera,1980-04-03,M,REC-011,DocumentReference,2024-02-28,"Pulmonary Function Test: FEV1/FVC ratio 0.68 (reduced). FEV1 72% predicted. Consistent with moderate obstructive pattern. Clinical correlation with asthma vs COPD recommended.",current
+MRN-02003,,1975-12-01,F,REC-012,DiagnosticReport,2024-03-05,"Urinalysis: Protein 2+ (abnormal), RBCs 5-10/hpf. 24-hour urine protein 890 mg. Creatinine 1.4 mg/dL. Findings suggestive of glomerulonephritis. Nephrology referral advised.",final
